@@ -1,9 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(aoc2025)
+project(aoc2026)
 
 set(CMAKE_CXX_STANDARD 23)
-string(APPEND CMAKE_CXX_FLAGS " -Werror")
-string(APPEND CMAKE_CXX_FLAGS_RELEASE " -O3 -march=native")
 
 add_executable(aoc2026
         01.cpp
@@ -20,3 +18,7 @@ add_executable(aoc2026
 #        12.cpp
         )
 
+target_compile_options(aoc2026 PRIVATE
+  $<$<CONFIG:Release>:-Werror -O3 -march=native>
+  $<$<CONFIG:Debug>:-Werror -Og>
+)
