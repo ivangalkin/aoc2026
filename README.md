@@ -1,2 +1,2 @@
 # aoc2026
-aoc2026
+https://adventofcode.com/2026
