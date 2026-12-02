@@ -173,7 +173,7 @@ decltype(input_real) input_test;
     auto &input = input_real;
 }
 
-int main() {
+int main_01() {
   ll result0 = 1;
   ll result1 = 1;
 
