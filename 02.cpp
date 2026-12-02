@@ -74,23 +74,24 @@ ll viewpoints_map(char pos) {
   return -1;
 }
 
+constexpr std::string_view viewpoints = "roygbv";
+
 ll distance(char current, char next) {
   auto vpn = viewpoints_map(next);
   auto vpc = viewpoints_map(current);
   if (vpn <= vpc) {
-    vpn += 6;
+    vpn += viewpoints.size();
   }
   return vpn - vpc;
 }
 
 char distance_to_viewpoint(char current, ll expected) {
-  constexpr std::string_view viewpoints = "roygbv";
   ll current_pos = viewpoints_map(current);
   ll target_pos = (current_pos + expected) % viewpoints.size();
   return viewpoints[target_pos];
 }
 
-ll distance0(std::string program) {
+ll distance0(const std::string &program) {
   ll result = 0;
   char current_pos = 'r';
   for (ll i = 0; i < program.size(); i++) {
@@ -115,7 +116,7 @@ ll distance1_naive(std::string program) {
   return result;
 }
 
-ll distance1(std::string program) {
+ll distance1(const std::string &program) {
   std::map<char, ll> budget;
   for (char c : program) {
     budget[c]++;
@@ -124,7 +125,7 @@ ll distance1(std::string program) {
   ll total_distance = 0;
   char current = 'r';
   while (!budget.empty()) {
-    for (ll expected = 6; expected >= 0; expected--) {
+    for (ll expected = viewpoints.size(); expected >= 0; expected--) {
       char next_candidate = distance_to_viewpoint(current, expected);
       if (auto it = budget.find(next_candidate); it != budget.end()) {
         auto &chars_left = it->second;
