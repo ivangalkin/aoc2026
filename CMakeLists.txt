@@ -3,6 +3,8 @@ project(aoc2026)
 
 set(CMAKE_CXX_STANDARD 23)
 
+option(ENABLE_HUGEPAGES "Enable huge-page linker alignment in Release builds" OFF)
+
 add_executable(aoc2026
 #        01.cpp
 #        02.cpp
@@ -18,7 +20,20 @@ add_executable(aoc2026
 #        12.cpp
         )
 
+# make sure to add .vscode/settings.json for GLIBC_TUNABLES environment variable
+# for using transparent huge pages (madvise)
+# {
+# "cmake.environment": {
+#   "GLIBC_TUNABLES": "glibc.malloc.hugetlb=1"
+#  }
+# }
+
 target_compile_options(aoc2026 PRIVATE
-  $<$<CONFIG:Release>:-Werror -O3 -march=native>
+  $<$<CONFIG:Release>:-Werror -O3 -march=native -no-pie>
   $<$<CONFIG:Debug>:-Werror -Og>
+)
+
+target_link_options(aoc2026 PRIVATE
+  $<$<CONFIG:Release>:-no-pie>
+  $<$<AND:$<CONFIG:Release>,$<BOOL:${ENABLE_HUGEPAGES}>>:-Wl,-z,norelro -Wl,-z,max-page-size=0x200000 -Wl,-z,common-page-size=0x200000>
 )
