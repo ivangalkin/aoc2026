@@ -8,7 +8,7 @@ option(ENABLE_HUGEPAGES "Enable huge-page linker alignment in Release builds" OF
 add_executable(aoc2026
 #        01.cpp
 #        02.cpp
-        03.cpp
+#        03.cpp
 #        04.cpp
 #        05.cpp
 #        06.cpp
@@ -18,6 +18,8 @@ add_executable(aoc2026
 #        10.cpp
 #        11.cpp
 #        12.cpp
+# infi
+       i2017.cpp
         )
 
 # make sure to add .vscode/settings.json for GLIBC_TUNABLES environment variable
