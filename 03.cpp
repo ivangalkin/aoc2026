@@ -332,7 +332,7 @@ int main() {
   ll result0 = 0;
   ll result1 = 0;
 
-  using Coord = std::vector<std::tuple<ll, ll>>;
+  using Coord = std::array<std::tuple<ll, ll>, 4>;
   std::set<Coord> squares;
 
   ASSERT_EQ(input.size(), input.at(0).size());
@@ -343,7 +343,7 @@ int main() {
       for (ll len = 1; len < SIZE; ++len) {
         if (x + len < SIZE && y + len < SIZE) {
           Coord maybe_square{
-              {x, y}, {x + len, y}, {x, y + len}, {x + len, y + len}};
+              {{x, y}, {x + len, y}, {x, y + len}, {x + len, y + len}}};
           std::sort(maybe_square.begin(), maybe_square.end());
           bool is_square = true;
           for (auto &[sx, sy] : maybe_square) {
