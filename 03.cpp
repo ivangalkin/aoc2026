@@ -363,6 +363,9 @@ int main() {
   }
 
   result0 = squares.size();
+  ASSERT_EQ(result0, 355);
+
+  squares.clear();
 
   for (ll y = 0; y < input.size(); ++y) {
     for (ll x = 0; x < input[y].size(); ++x) {
@@ -400,6 +403,7 @@ int main() {
   }
 
   result1 = squares.size();
+  ASSERT_EQ(result1, 1573);
 
   myprint(result0);
   myprint(result1);
