@@ -4,6 +4,7 @@ set -e
 cmake -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DENABLE_HUGEPAGES=ON
 cmake --build build
 
+sudo chmod 1777 /dev/hugepages
 sudo sysctl -w vm.compact_memory=1
 sudo sysctl -w vm.nr_hugepages=16
 grep HugePages_ /proc/meminfo
