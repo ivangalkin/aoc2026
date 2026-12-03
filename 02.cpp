@@ -146,7 +146,7 @@ ll distance1(const std::string &program) {
 }
 } // namespace
 
-int main() {
+int main02() {
   ll result0 = 0;
   ll result1 = 0;
 
