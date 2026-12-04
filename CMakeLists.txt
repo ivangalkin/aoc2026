@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(aoc2026)
 
 set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_HUGEPAGES "Enable huge-page linker alignment in Release builds" OFF)
 
@@ -33,10 +34,12 @@ add_executable(aoc2026
 target_compile_options(aoc2026 PRIVATE
   -D_GLIBCXX_ASSERTIONS -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3
   $<$<CONFIG:Release>:-Werror -O3 -march=native -no-pie>
-  $<$<CONFIG:Debug>:-Werror -Og>
+  $<$<CONFIG:Debug>:-Werror -Og -no-pie>
 )
 
 target_link_options(aoc2026 PRIVATE
   $<$<CONFIG:Release>:-no-pie>
   $<$<AND:$<CONFIG:Release>,$<BOOL:${ENABLE_HUGEPAGES}>>:-Wl,-z,norelro -Wl,-z,max-page-size=0x200000 -Wl,-z,common-page-size=0x200000>
 )
+
+target_precompile_headers(aoc2026 PRIVATE template.h)

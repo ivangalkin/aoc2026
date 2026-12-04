@@ -1,35 +1,39 @@
-#include <algorithm>
-#include <array>
-#include <iomanip>
-#include <iostream>
-#include <limits>
-#include <map>
-#include <numeric>
-#include <optional>
-#include <set>
-#include <sstream>
-#include <tuple>
-#include <vector>
-#include <deque>
+#include "template.h"
 
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <assert.h>
+using namespace std;
 
-#define ASSERT_EQ(a, b) \
-   do { __typeof__ (a) _a = (a); \
-       __typeof__ (b) _b = (b); \
-     if (_a != _b)       \
-     {                 \
-       std::cout << _a << " != " << _b << std::endl; \
-       assert(0);                  \
-     }                  \
-     }while(0)
+#define ASSERT_EQ(a, b)                                                        \
+  do {                                                                         \
+    auto _a = (a);                                                             \
+    auto _b = (b);                                                             \
+    if (_a != _b) {                                                            \
+      std::cout << _a << " != " << _b << std::endl;                            \
+      assert(0);                                                               \
+    }                                                                          \
+  } while (0)
 
-#define myprint(arg) do { std::cout << "" #arg << " = " << arg << std::endl; } while(0)
+#define myprint(arg)                                                           \
+  do {                                                                         \
+    std::cout << "" #arg << " = " << arg << std::endl;                         \
+  } while (0)
 
 using ll = int64_t;
+
+struct Point {
+  ll x, y;
+  auto operator<=>(const Point &) const = default;
+  Point operator+(Point o) const { return {x + o.x, y + o.y}; }
+};
+
+namespace std {
+template <> struct hash<Point> {
+  size_t operator()(Point p) const noexcept {
+    return hash<ll>{}(p.x) ^ (hash<ll>{}(p.y) << 1);
+  }
+};
+} // namespace std
+
+constexpr std::array<Point, 4> DIRS4{{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}};
 
 namespace {
 
