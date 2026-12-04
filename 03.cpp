@@ -328,7 +328,7 @@ decltype(input_real) input_test2 = {"#..#..#", ".......", ".......", "#..#..#",
 auto &input = input_real;
 } // namespace
 
-int main() {
+int main03() {
   ll result0 = 0;
   ll result1 = 0;
 
