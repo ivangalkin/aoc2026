@@ -31,6 +31,7 @@ add_executable(aoc2026
 # }
 
 target_compile_options(aoc2026 PRIVATE
+  -D_GLIBCXX_ASSERTIONS -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3
   $<$<CONFIG:Release>:-Werror -O3 -march=native -no-pie>
   $<$<CONFIG:Debug>:-Werror -Og>
 )
