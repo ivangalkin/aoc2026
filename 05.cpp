@@ -279,7 +279,7 @@ verify_4_digit_combination(std::map<ll, VerificationJob> &seen_verifications,
         // anything that can lead to value_under_test by replacing param0 with
         // param1
         const std::string s = std::to_string(value_under_test);
-        ;
+
         bool contains_param0 = s.contains('0' + param0);
         bool contains_param1 = s.contains('0' + param1);
         // replacement must be complete and consistent (if took place)
