@@ -829,7 +829,7 @@ ll min_match_pattern(const std::string &barcode) {
 }
 } // namespace
 
-int main() {
+int main04() {
   ll result0 = 0;
   ll result1 = 0;
 
