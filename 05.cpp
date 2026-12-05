@@ -84,8 +84,6 @@ ll process_command(Command c, ll value) {
   } else {
     assert(0);
   }
-  // std::cout << "cmd=" << cmd << " param0=" << param0 << " param1=" << param1
-  // << " value=" << value << " result=" << result << std::endl;
   return result;
 }
 
@@ -154,8 +152,6 @@ std::vector<std::string> permutate_param1_and_param0(const std::string &prefix,
   return result;
 }
 
-enum VerificationResult { VERIFIED, IMPOSSIBLE };
-
 struct VerificationJob {
   std::vector<ll> values;
   std::vector<Command> commands;
@@ -168,7 +164,7 @@ struct VerificationJob {
 // So I had to trace the entire calculation sequence to ensure correctness.
 // Nevertheless, the runtime remains manageable for 4-digit combinations.
 //
-// Also chose a hard way to find all possible previous states.
+// Also I chose a hard way to find all possible previous states.
 // One could just apply every command on every potential previous state in a
 // range from [0, 9999]. Instead, I do a reverse-calculation of process().
 // facepalm.jpg
@@ -307,7 +303,6 @@ verify_4_digit_combination(std::map<ll, VerificationJob> &seen_verifications,
 
   } while (!queue.empty());
 
-  //   impossible_values.insert(requires_verification);
   return std::nullopt;
 }
 
