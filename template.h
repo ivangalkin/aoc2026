@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <math.h>
 #include <numeric>
 #include <optional>
 #include <set>
