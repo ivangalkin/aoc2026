@@ -1835,9 +1835,11 @@ int main() {
   // store diffst to expected positions
   // if rotation was correct all diffs should be the same
   using PointDiffs = std::array<std::optional<Point>, 4>;
-  std::array<Point, 4> expected_points{{ {},Point(47, 30), Point(29, 59), Point(56, 35)}};
+  std::array<Point, 4> expected_points{
+      {{}, Point(47, 30), Point(29, 59), Point(56, 35)}};
 
-  auto place_node = [&](const ConnectionNode *node, Point p, PointDiffs &point_diffs) {
+  auto place_node = [&](const ConnectionNode *node, Point p,
+                        PointDiffs &point_diffs) {
     grid[p.y][p.x] = node;
 
     if (node->node_id == 2026) {
@@ -1866,8 +1868,7 @@ int main() {
   }
   ASSERT_EQ(side_permutations.size(), 8);
 
-
-  for (auto& maybe_side : side_permutations) {
+  for (auto &maybe_side : side_permutations) {
     PointDiffs point_diffs;
     ll i = 0;
     ll j = 0;
@@ -1875,7 +1876,8 @@ int main() {
     // populate the first row
     ll i_0 = 0;
     for (auto first_row_id : maybe_side) {
-      if (!place_node(&connections_map.getNode(first_row_id), {i_0++, 0}, point_diffs)) {
+      if (!place_node(&connections_map.getNode(first_row_id), {i_0++, 0},
+                      point_diffs)) {
         goto try_next_side;
       }
     }
@@ -1893,7 +1895,7 @@ int main() {
           }
         }
         if (j != 0) {
-          forbidden_nodes.insert(grid[j-1][i]);
+          forbidden_nodes.insert(grid[j - 1][i]);
         }
         ll found_neighbour = 0;
         for (ll neighbour_idx = 0; neighbour_idx < current_node.neighbor_count;
@@ -1913,15 +1915,18 @@ int main() {
     }
 
     std::cout << "Grid built successfully" << std::endl;
-    std::cout << "Point diff: " << point_diffs[1]->x << ", " << point_diffs[1]->y << std::endl;
-    std::cout << "Point 2026: " << point_2026.x << ", " << point_2026.y << std::endl;
+    std::cout << "Point diff: " << point_diffs[1]->x << ", "
+              << point_diffs[1]->y << std::endl;
+    std::cout << "Point 2026: " << point_2026.x << ", " << point_2026.y
+              << std::endl;
     point_2026 = point_2026 + *point_diffs[1];
-    std::cout << "Point 2026 after diff: " << point_2026.x << ", " << point_2026.y << std::endl;
+    std::cout << "Point 2026 after diff: " << point_2026.x << ", "
+              << point_2026.y << std::endl;
 
-    try_next_side:
-      continue;
-    }
-    myprint(result0);
-    myprint(result1);
-    return 0;
+  try_next_side:
+    continue;
   }
+  myprint(result0);
+  myprint(result1);
+  return 0;
+}
