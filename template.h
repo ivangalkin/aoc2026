@@ -13,6 +13,7 @@
 #include <set>
 #include <span>
 #include <sstream>
+#include <string.h>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
