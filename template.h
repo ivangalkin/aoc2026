@@ -10,6 +10,7 @@
 #include <math.h>
 #include <numeric>
 #include <optional>
+#include <queue>
 #include <set>
 #include <span>
 #include <sstream>
