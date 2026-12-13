@@ -165,9 +165,27 @@ void print_i128_dec(std::ostream &os, __int128_t v) {
   os.write(buf + i, 40 - i);
 }
 
+void print_u128_dec(std::ostream &os, __uint128_t v) {
+  if (v == 0) {
+    os << '0';
+    return;
+  }
+  char buf[40];
+  int i = 40;
+  while (v > 0) {
+    buf[--i] = '0' + static_cast<char>(v % 10);
+    v /= 10;
+  }
+  os.write(buf + i, 40 - i);
+}
+
 namespace std {
 ostream &operator<<(ostream &os, __int128_t v) {
   print_i128_dec(os, v);
+  return os;
+}
+ostream &operator<<(ostream &os, __uint128_t v) {
+  print_u128_dec(os, v);
   return os;
 }
 } // namespace std
