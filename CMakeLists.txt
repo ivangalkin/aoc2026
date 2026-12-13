@@ -14,12 +14,12 @@ add_executable(aoc2026
 #        04.cpp
 #        05.cpp
 #        06.cpp
-         07.cpp
-        08.cpp
+#        07.cpp
+#        08.cpp
 #        09.cpp
 #        10.cpp
 #        11.cpp
-#        12.cpp
+         12.cpp
 # infi
 #        i2017.cpp
         )
@@ -33,7 +33,7 @@ add_executable(aoc2026
 # }
 
 target_compile_options(aoc2026 PRIVATE
-  -D_GLIBCXX_ASSERTIONS -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3
+  -D_GLIBCXX_ASSERTIONS -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -DCMAKE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
   $<$<CONFIG:Release>:-Werror -O3 -march=native -no-pie -fno-rtti>
   $<$<CONFIG:Debug>:-Werror -Og -no-pie>
 )

@@ -19,113 +19,72 @@ using namespace std;
 
 using ll = int64_t;
 
-struct Point {
-  ll x, y;
-  auto operator<=>(const Point &) const = default;
-  Point operator+(Point o) const { return {x + o.x, y + o.y}; }
-};
-
-namespace std {
-template <> struct hash<Point> {
-  size_t operator()(Point p) const noexcept {
-    return hash<ll>{}(p.x) ^ (hash<ll>{}(p.y) << 1);
-  }
-};
-} // namespace std
-
-constexpr std::array<Point, 4> DIRS4{{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}};
-
 namespace {
 
+const std::string EXAMPLE = R"(Room "T":
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+
+Room "t":
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+
+Room "9":
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+
+Room "2":
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##
+)";
+
+using RoomId = char;
 using RoomPlan = std::vector<std::string>;
-
-std::map<char, std::tuple<RoomPlan, RoomPlan>> input_test{
-
-    {'T',
-     {{
-          "92tt9",
-          "2929t",
-          "TTt2T",
-          "ttt29",
-          "99t9t",
-      },
-      {
-          "##.##",
-          "##..#",
-          "..#..",
-          "#...#",
-          "##.##",
-      }}},
-    {'t',
-     {{
-          "t9tt9",
-          "9t2tt",
-          "t9t9t",
-          "tt22t",
-          "9tt29",
-      },
-      {
-          "##.##",
-          "##..#",
-          "..#..",
-          "#..##",
-          "##.##",
-      }}},
-    {'9',
-     {{
-          "92229",
-          "ttt9t",
-          "t2ttt",
-          "t9t29",
-          "9tt9t",
-      },
-      {
-          "##.##",
-          "###.#",
-          "..#..",
-          "#.###",
-          "##.##",
-      }}},
-
-    {'2',
-     {{
-          "92299",
-          "222t2",
-          "222t2",
-          "9t222",
-          "29229",
-      },
-      {"##.##", "#..##", "..#..", "##..#", "##.##"}}},
-};
-
-struct Room {
-  char room_id;
-  RoomPlan recursive_room_plan;
-  RoomPlan mundane_room_plan;
-}
-
-std::map<char,
-
 enum Exit { NORTH, EAST, SOUTH, WEST };
-
-struct Vertex {
-  ll id;
-  std::tuple<ll, ll> coord;
-  std::set<std::tuple<Vertex *, ll>> _connected;
-};
-
-struct PhysicalRoomMapCtx {
-  RoomPlan input;
-  ll height;
-  ll width;
-
-  std::array<std::tuple<ll, ll>, 4> exits;
-
-  std::vector<Vertex> vertexes;
-  std::map<std::tuple<ll, ll>, Vertex *> toc;
-
-  std::unique_ptr<std::vector<pair<int, int>>[]> adj;
-};
+constexpr std::array<Exit, 4> ALL_EXITS{{NORTH, EAST, SOUTH, WEST}};
 
 std::ostream &operator<<(std::ostream &os, Exit exit) {
   switch (exit) {
@@ -145,41 +104,189 @@ std::ostream &operator<<(std::ostream &os, Exit exit) {
   return os;
 }
 
-std::unique_ptr<PhysicalRoomMapCtx> create_context(RoomPlan input) {
-  auto ctx = std::make_unique<PhysicalRoomMapCtx>();
-  ctx->height = input.size();
-  ctx->width = input.at(0).size();
-  ctx->input = std::move(input);
-  ctx->exits[NORTH] = {ctx->width / 2, 0};
-  ctx->exits[EAST] = {ctx->width - 1, ctx->height / 2};
-  ctx->exits[SOUTH] = {ctx->width / 2, ctx->height - 1};
-  ctx->exits[WEST] = {0, ctx->height / 2};
-  return ctx;
-}
+// {i j Exit}
+using RoomExitPos = std::tuple<ll, ll, Exit>;
+using AllRoomExits = std::array<RoomExitPos, 4>;
 
-void addEdge(vector<pair<int, int>> adj[], int u, int v, int wt) {
+struct Room {
+  RoomId room_id;
+  RoomPlan recursive_room_plan;
+  RoomPlan mundane_room_plan;
+
+  ll room_height;
+  ll room_width;
+
+  bool is_mundane_wall(ll i, ll j) const {
+    assert(i >= 0 && i < room_width && j >= 0 && j < room_height);
+    return recursive_room_plan[j][i] == '#';
+  }
+
+  ll count_non_walls() const {
+    ll count = 0;
+    for (ll j = 0; j < room_height; ++j) {
+      for (ll i = 0; i < room_width; ++i) {
+        if (!is_mundane_wall(i, j)) {
+          ++count;
+        }
+      }
+    }
+    return count;
+  }
+
+  AllRoomExits get_exits() const {
+    ASSERT_EQ(room_height % 2, 1);
+    for (ll j = 0; j < room_height; ++j) {
+      char expected_char = (j == room_height / 2) ? '.' : '#';
+      ASSERT_EQ(mundane_room_plan[j][0], expected_char);
+      ASSERT_EQ(mundane_room_plan[j][room_width - 1], expected_char);
+    }
+    ASSERT_EQ(room_width % 2, 1);
+    for (ll i = 0; i < room_width; ++i) {
+      char expected_char = (i == room_width / 2) ? '.' : '#';
+      ASSERT_EQ(mundane_room_plan[0][i], expected_char);
+      ASSERT_EQ(mundane_room_plan[room_height - 1][i], expected_char);
+    }
+
+    return AllRoomExits{{{0, room_height / 2, WEST},
+                         {room_width / 2, 0, NORTH},
+                         {room_width - 1, room_height / 2, EAST},
+                         {room_width / 2, room_height - 1, SOUTH}}};
+  }
+
+  friend std::ostream &operator<<(std::ostream &os, const Room &room) {
+    os << "Room \"" << room.room_id << "\":\n";
+    for (const auto &line : room.recursive_room_plan) {
+      os << line << "\n";
+    }
+    os << "\n";
+    for (const auto &line : room.mundane_room_plan) {
+      os << line << "\n";
+    }
+    return os;
+  }
+
+  auto operator<=>(const Room &o) const { return room_id <=> o.room_id; }
+};
+
+struct Rooms {
+  std::vector<Room> rooms;
+
+  void parse(const std::string &str) {
+    std::istringstream iss{str};
+    parse(iss);
+  }
+
+  void parse(std::filesystem::path path) {
+    std::ifstream ifs{path};
+    parse(ifs);
+  }
+
+  void parse(std::istream &is) {
+
+    Room current_room;
+    constexpr std::string_view room_start_marker = "Room \"";
+
+    auto add_current_room = [&]() {
+      if (!current_room.recursive_room_plan.empty()) {
+        ASSERT_EQ(current_room.recursive_room_plan.size(),
+                  current_room.mundane_room_plan.size());
+
+        current_room.room_height = current_room.recursive_room_plan.size();
+        current_room.room_width = current_room.recursive_room_plan[0].size();
+        for (ll j = 0; j < current_room.room_height; ++j) {
+          ASSERT_EQ(current_room.recursive_room_plan[j].size(),
+                    current_room.room_width);
+          ASSERT_EQ(current_room.mundane_room_plan[j].size(),
+                    current_room.room_width);
+        }
+
+        rooms.push_back(current_room);
+
+        current_room.room_id = '?';
+        current_room.room_height = 0;
+        current_room.room_width = 0;
+        current_room.mundane_room_plan.clear();
+        current_room.recursive_room_plan.clear();
+      }
+    };
+
+    RoomPlan *current_plan = nullptr;
+    for (std::string line; std::getline(is, line);) {
+      if (line.starts_with(room_start_marker)) {
+        add_current_room();
+
+        current_room.room_id = line.at(room_start_marker.size());
+        ASSERT_EQ(line.at(room_start_marker.size() + 1), '"');
+
+        current_plan = nullptr;
+        continue;
+      }
+      if (!line.empty()) {
+        current_plan->push_back(line);
+      } else if (current_plan == nullptr) {
+        current_plan = &current_room.recursive_room_plan;
+      } else if (current_plan == &current_room.recursive_room_plan) {
+        current_plan = &current_room.mundane_room_plan;
+      }
+    }
+    add_current_room();
+
+    std::sort(rooms.begin(), rooms.end());
+  }
+
+  [[nodiscard]] Room &get_room(RoomId room_id) {
+    auto it =
+        std::lower_bound(rooms.begin(), rooms.end(), room_id,
+                         [](const Room &a, RoomId b) { return a.room_id < b; });
+    if (it != rooms.end() && it->room_id == room_id) {
+      return *it;
+    }
+    throw std::out_of_range("Room not found");
+  }
+};
+
+struct Vertex {
+  ll id;
+  std::tuple<ll, ll> coord;
+  std::set<std::tuple<Vertex *, ll>> _connected;
+};
+
+void addEdge(vector<pair<ll, ll>> adj[], ll u, ll v, ll wt) {
   adj[u].push_back(make_pair(v, wt));
   adj[v].push_back(make_pair(u, wt));
 }
 
-void generate_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
-  ll count = 0;
-  for (ll j = 0; j < ctx->height; j++) {
-    for (ll i = 0; i < ctx->width; i++) {
-      auto c = ctx->input.at(j).at(i);
-      if (c != '#') {
-        count++;
-      }
-    }
+struct MundaneRoomMapCtx {
+  const Room *room;
+
+  std::vector<Vertex> vertexes;
+  std::map<std::tuple<ll, ll>, Vertex *> toc;
+
+  std::unique_ptr<std::vector<pair<ll, ll>>[]> adj;
+
+  Vertex *get_exit(RoomExitPos exit) {
+    auto [i, j, _] = exit;
+    return toc.at({i, j});
   }
+};
+
+std::unique_ptr<MundaneRoomMapCtx> create_mundane_context(Room *room) {
+  auto ctx = std::make_unique<MundaneRoomMapCtx>();
+  ctx->room = room;
+  ASSERT_EQ(room->room_height % 2, 1);
+  ASSERT_EQ(room->room_width % 2, 1);
+  return ctx;
+}
+
+void generate_graph(std::unique_ptr<MundaneRoomMapCtx> &ctx) {
+  ll count = ctx->room->count_non_walls();
 
   ctx->vertexes.resize(count);
   ll id = 0;
 
-  for (ll j = 0; j < ctx->height; j++) {
-    for (ll i = 0; i < ctx->width; i++) {
-      auto c = ctx->input.at(j).at(i);
-      if (c != '#') {
+  for (ll j = 0; j < ctx->room->room_height; j++) {
+    for (ll i = 0; i < ctx->room->room_width; i++) {
+      if (!ctx->room->is_mundane_wall(i, j)) {
         Vertex *v = &ctx->vertexes[id];
         v->coord = {i, j};
         v->id = id;
@@ -189,11 +296,12 @@ void generate_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
     }
   }
 
-  ll vertex = ctx->vertexes.size() * ctx->vertexes.size();
-  ctx->adj = std::make_unique<std::vector<pair<int, int>>[]>(vertex);
+  ll adj_number = ctx->vertexes.size() * ctx->vertexes.size();
+  ctx->adj = std::make_unique<std::vector<pair<ll, ll>>[]>(adj_number);
 }
 
-void connect_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
+void connect_graph(std::unique_ptr<MundaneRoomMapCtx> &ctx) {
+  const RoomPlan &room_plan = ctx->room->mundane_room_plan;
   for (ll v1_idx = 0; v1_idx < ctx->vertexes.size() - 1; v1_idx++) {
     for (ll v2_idx = v1_idx + 1; v2_idx < ctx->vertexes.size(); v2_idx++) {
       auto &v1 = ctx->vertexes[v1_idx];
@@ -203,7 +311,7 @@ void connect_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
       if (x1 == x2) {
         bool found_stone = false;
         for (ll y = std::min(y1, y2); y <= std::max(y1, y2); y++) {
-          if (ctx->input.at(y).at(x1) == '#') {
+          if (room_plan.at(y).at(x1) == '#') {
             found_stone = true;
             break;
           }
@@ -214,7 +322,7 @@ void connect_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
       } else if (y1 == y2) {
         bool found_stone = false;
         for (ll x = std::min(x1, x2); x <= std::max(x1, x2); x++) {
-          if (ctx->input.at(y1).at(x) == '#') {
+          if (room_plan.at(y1).at(x) == '#') {
             found_stone = true;
             break;
           }
@@ -227,37 +335,52 @@ void connect_graph(std::unique_ptr<PhysicalRoomMapCtx> &ctx) {
   }
 }
 
-using RecursiveTOCKey = std::tuple<ll, ll, Exit>;
-
 struct RecursiveRoomMapCtx {
-  RoomPlan input;
-  ll height;
-  ll width;
+  Room *room;
 
   std::vector<Vertex> vertexes;
-  std::map<RecursiveTOCKey, Vertex *> toc;
+  std::map<RoomExitPos, Vertex *> toc;
 
-  std::unique_ptr<std::vector<pair<int, int>>[]> adj;
+  std::unique_ptr<std::vector<pair<ll, ll>>[]> adj;
 };
 
-std::unique_ptr<RecursiveRoomMapCtx> create_recursive_context(RoomPlan input) {
+std::unique_ptr<RecursiveRoomMapCtx> create_recursive_context(Room *room) {
   auto ctx = std::make_unique<RecursiveRoomMapCtx>();
-  ctx->height = input.size();
-  ctx->width = input.at(0).size();
-  ctx->input = std::move(input);
+  ctx->room = room;
   return ctx;
 }
 
 void generate_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx) {
-  ll count = 0;
-  count = (ctx->width) * (ctx->height) * 4;
-  // for every room we create 4 vertices corresponding to its 4 exits
+  // This took quite a while to figure out, but recursive expansion
+  // can be considered a sort of fractal or zoom-in on previous layout.
 
-  ctx->vertexes.resize(count);
+  // E.g. the physical (mundane) layout has walls, meaning that
+  // the path from one exit to another exit respects this topology.
+  // If we do a recursive expansion, the new grid still has the very same
+  // physical layout as original (width x height) grid but scaled up to
+  // (width * width) x (height * height). Both holes and walls are scaled
+  // the same way.
+
+  // On the first iteration cost of moving inside of room 'T'
+  // is determined by the mundane layout. On the second iteration we run the
+  // the very same shape but cost of every step equals the cost determined by
+  // the previous iteration.
+
+  // E.g. here we don't need vertex on every cell of the recursive room plan.
+  // We know that they match with the physical layout and walls don't have
+  // any connections.
+
+  ll count = ctx->room->count_non_walls();
+  // Nr of vertexes per non-wall cell is 4 (one for each exit).
+  ctx->vertexes.resize(count * 4);
+
   ll id = 0;
-  for (ll j = 0; j < ctx->height; j++) {
-    for (ll i = 0; i < ctx->width; i++) {
-      for (Exit e : {Exit::NORTH, Exit::SOUTH, Exit::EAST, Exit::WEST}) {
+  for (ll j = 0; j < ctx->room->room_height; j++) {
+    for (ll i = 0; i < ctx->room->room_width; i++) {
+      if (ctx->room->is_mundane_wall(i, j)) {
+        continue;
+      }
+      for (Exit e : ALL_EXITS) {
         Vertex *v = &ctx->vertexes[id];
         v->coord = {i, j};
         v->id = id;
@@ -267,22 +390,41 @@ void generate_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx) {
     }
   }
 
-  ll vertex = ctx->vertexes.size() * ctx->vertexes.size();
-  ctx->adj = std::make_unique<std::vector<pair<int, int>>[]>(vertex);
+  ll adj_number = ctx->vertexes.size() * ctx->vertexes.size();
+  ctx->adj = std::make_unique<std::vector<pair<ll, ll>>[]>(adj_number);
 }
-using PhysicalRoomPathKey = std::tuple<char, Exit, Exit>;
-using PhysicalRoomPathValue = ll;
 
-void connect_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx,
-                   const std::map<PhysicalRoomPathKey, PhysicalRoomPathValue>
-                       &physical_room_paths) {
-  for (ll j = 0; j < ctx->height; j++) {
-    for (ll i = 0; i < ctx->width; i++) {
+// Key used to map the distance (value) required to move in the room (RoomId)
+// between two exits (Exit, Exit).
+using PhysicalRoomPathKey = std::tuple<RoomId, Exit, Exit>;
 
-      auto room_id = ctx->input.at(j).at(i);
+void connect_graph(
+    std::unique_ptr<RecursiveRoomMapCtx> &ctx,
+    const std::map<PhysicalRoomPathKey, ll> &physical_room_paths) {
 
-      auto get_neighbor = [](ll i, ll j,
-                             Exit exit) -> std::tuple<ll, ll, Exit> {
+  // The grid connection is straightforward: each cell connects its own exits.
+  // If those exits have neighboring cells, we connect the neighboring exits.
+  // The price of passing between exits adds one more step.
+
+  // The trick is to update the destance between the room's exits every
+  // iteration. All paths always have the same shape regarless of iteration but
+  // the single steps become more expensive because the cell got expanded during
+  // the previous run. We update the map with prices every iteration and
+  // pass it to the next iteration.
+
+  // So we don't really have to run Dijkstra (remember that all passes are the
+  // same and are already known from the mundane room layout). If we would know
+  // the exact path (exact cells we step through) we could update their costs
+  // directly. But for the sake of simplicity we just update the weights and
+  // rerun the algorithm.
+
+  for (ll j = 0; j < ctx->room->room_height; j++) {
+    for (ll i = 0; i < ctx->room->room_width; i++) {
+
+      auto referenced_room_id = ctx->room->recursive_room_plan.at(j).at(i);
+
+      auto get_neighbors_exit = [](ll i, ll j,
+                                   Exit exit) -> std::tuple<ll, ll, Exit> {
         if (exit == Exit::NORTH) {
           return {i, j - 1, Exit::SOUTH};
         } else if (exit == Exit::SOUTH) {
@@ -292,25 +434,25 @@ void connect_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx,
         } else if (exit == Exit::WEST) {
           return {i - 1, j, Exit::EAST};
         }
-        return {i, j, exit}; // default case, should not happen
+        assert(false);
+        return {i, j, exit};
       };
 
-      for (auto exit_from :
-           {Exit::NORTH, Exit::SOUTH, Exit::EAST, Exit::WEST}) {
-        for (auto exit_to :
-             {Exit::NORTH, Exit::SOUTH, Exit::EAST, Exit::WEST}) {
+      for (auto exit_from : ALL_EXITS) {
+        for (auto exit_to : ALL_EXITS) {
           if (exit_from == exit_to)
             continue;
 
           // connect own exits within the same room
-          addEdge(ctx->adj.get(), ctx->toc[{i, j, exit_from}]->id,
-                  ctx->toc[{i, j, exit_to}]->id,
-                  physical_room_paths.at({room_id, exit_from, exit_to}));
+          addEdge(
+              ctx->adj.get(), ctx->toc[{i, j, exit_from}]->id,
+              ctx->toc[{i, j, exit_to}]->id,
+              physical_room_paths.at({referenced_room_id, exit_from, exit_to}));
 
           // connect to neighboring room's corresponding exit if it exists
-          // cost = 1
+          // cost = 1 (one additional door)
           auto [n_from_i, n_from_j, n_from_exit] =
-              get_neighbor(i, j, exit_from);
+              get_neighbors_exit(i, j, exit_from);
           if (auto neighbor_from_it =
                   ctx->toc.find({n_from_i, n_from_j, n_from_exit});
               neighbor_from_it != ctx->toc.end()) {
@@ -318,7 +460,7 @@ void connect_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx,
                     ctx->toc[{n_from_i, n_from_j, n_from_exit}]->id, 1);
           }
 
-          auto [n_to_i, n_to_j, n_to_exit] = get_neighbor(i, j, exit_to);
+          auto [n_to_i, n_to_j, n_to_exit] = get_neighbors_exit(i, j, exit_to);
           if (auto neighbor_to_it = ctx->toc.find({n_to_i, n_to_j, n_to_exit});
               neighbor_to_it != ctx->toc.end()) {
             addEdge(ctx->adj.get(), ctx->toc[{i, j, exit_to}]->id,
@@ -332,13 +474,13 @@ void connect_graph(std::unique_ptr<RecursiveRoomMapCtx> &ctx,
 
 // https://www.geeksforgeeks.org/dijkstras-shortest-path-algorithm-using-priority_queue-stl/
 using namespace std;
-#define INF 0x3f3f3f3f
+constexpr ll INF = 0x3f3f3f3f3f3f3f3f;
 // iPair ==> Integer Pair
-typedef pair<int, int> iPair;
+typedef pair<ll, ll> iPair;
 
 // Prints shortest paths from src to all other vertices
-int shortestPath(std::unique_ptr<std::vector<pair<int, int>>[]> &adj, int V,
-                 int src, int target) {
+ll shortestPath(std::unique_ptr<std::vector<pair<ll, ll>>[]> &adj, ll V, ll src,
+                ll target) {
   // Create a priority queue to store vertices that
   // are being preprocessed. This is weird syntax in C++.
   // Refer below link for details of this syntax
@@ -347,7 +489,7 @@ int shortestPath(std::unique_ptr<std::vector<pair<int, int>>[]> &adj, int V,
 
   // Create a vector for distances and initialize all
   // distances as infinite (INF)
-  vector<int> dist(V, INF);
+  vector<ll> dist(V, INF);
 
   // Insert source itself in priority queue and initialize
   // its distance as 0.
@@ -363,7 +505,7 @@ int shortestPath(std::unique_ptr<std::vector<pair<int, int>>[]> &adj, int V,
     // has to be done this way to keep the vertices
     // sorted distance (distance must be first item
     // in pair)
-    int u = pq.top().second;
+    ll u = pq.top().second;
     pq.pop();
 
     // Get all adjacent of u.
@@ -379,177 +521,128 @@ int shortestPath(std::unique_ptr<std::vector<pair<int, int>>[]> &adj, int V,
 
   // Print shortest distances stored in dist[]
   //        printf("Vertex Distance from Source\n");
-  //        for (int i = 0; i < V; ++i)
+  //        for (ll i = 0; i < V; ++i)
   //            printf("%d \t\t %d\n", i, dist[i]);
 
   return dist[target];
+}
 
-                 }
+// See the comments above about the mapping between physical room paths and
+// recursive room paths. De-facto we rerun the same Dijkstra as in the mundane
+// room plans but the costs got updated in each iteration.
+//
+// Alternative approach:
+// 1. find the exact path between all exits inside of every room based on
+// mundane room layout (for every IDx EXITy to EXITz)
+// 2. non-expanded length in T (WEST to EAST) == sum snippets (ID0 EXIT0 to
+// EXIT1), (ID1 EXIT2 to EXIT3) etc.
+// 3. do the expansion: the desired shape of T traversal still includes all
+// those ID0, ID1 in the same order and the same relative position (because the
+// physical layout didn't change, e.g. walls expanded to walls)
+//    Difference: now it's not a single step (like in step 1, step through the
+//    mundane room layout) but we have to step the same shape through the
+//    recursive layout and collect path steps (ID0 EXIT0 to EXIT1), (ID1 EXIT0
+//    to EXIT1) as a chain of recursive references.
+// 4. Every such a snippet was already calculated at step 1. We sum physical
+// steps together for every (IDx EXITy to EXITz) snippet.
+// 5. Next expansions still have the same snippets but the cost must be updated
+// based on the previously calculated physical steps. etc.
+//
+// Improvement: we know
+// exact paths at the first step and just re-sum them for every iteration. In
+// contrast to my approach: calculates the Dijkstra on every iteration: first
+// with mundane room layout (where cost of a stap == 1), after that over
+// recursive layout (cost changed from 1 to whatever was calculated for (IDx
+// EXITy to EXITz) before). Search over recursive layout with updated costs runs
+// 8 times.
 
-  void calculate_distance_on_recursive_room(std::map<char, std::tuple<RoomPlan, RoomPlan>> &input, const std::map<PhysicalRoomPathKey, PhysicalRoomPathValue> &physical_room_paths) {
+ll calculate_distance_on_recursive_rooms(
+    Rooms &rooms, const std::map<PhysicalRoomPathKey, ll> &physical_room_paths,
+    ll nr_iterations) {
 
-  // for every recursive room store the shortest path from exit <0,ll> (west) to
-  // exit <width-1,ll> (east)
-  using RecursiveRoomPathKey = std::tuple<char, ll, ll>;
-  using RecursiveRoomPathValue = ll;
-  std::map<RecursiveRoomPathKey, RecursiveRoomPathValue> recursive_room_paths;
-  // shortest path from for every room:  <0,ll> (west) to <width-1,ll> (east),
-  // ll distance
-  std::map<char, std::tuple<ll, ll, ll>> recursive_room_min_paths_shortest;
+  auto expanded_physical_room_paths = physical_room_paths;
+  std::map<PhysicalRoomPathKey, ll> new_expanded_physical_room_paths;
 
-  // char room_id = 'T';
-  // auto &value = input.at(room_id);
+  for (ll iteration = 0; iteration <= nr_iterations; ++iteration) {
+    for (Room &room : rooms.rooms) {
+      auto ctx = create_recursive_context(&room);
+      generate_graph(ctx);
+      connect_graph(ctx, expanded_physical_room_paths);
 
-  for (auto &[room_id, value] : input) {
-    auto &recursive_room_plan = std::get<0>(value);
-    auto recursive_ctx = create_recursive_context(recursive_room_plan);
-    generate_graph(recursive_ctx);
-    connect_graph(recursive_ctx, physical_room_paths);
-    std::vector<RecursiveTOCKey> most_west_exits;
-    std::vector<RecursiveTOCKey> most_east_exits;
-    std::vector<RecursiveTOCKey> most_north_exits;
-    std::vector<RecursiveTOCKey> most_south_exits;
+      auto exits = room.get_exits();
+      for (ll i = 0; i < exits.size(); ++i) {
+        for (ll j = 0; j < exits.size(); ++j) {
+          if (i == j)
+            continue;
+          auto src_pos = exits[i];
+          auto dst_pos = exits[j];
+          auto src_vertex_id = ctx->toc[src_pos]->id;
+          auto dst_vertex_id = ctx->toc[dst_pos]->id;
+          auto distance = shortestPath(ctx->adj, ctx->vertexes.size(),
+                                       src_vertex_id, dst_vertex_id);
 
-    for (ll j = 0; j < recursive_ctx->height; ++j) {
-      most_west_exits.push_back({0, j, Exit::WEST});
-      most_east_exits.push_back({recursive_ctx->width - 1, j, Exit::EAST});
-    }
-    for (ll i = 0; i < recursive_ctx->width; ++i) {
-      most_north_exits.push_back({i, 0, Exit::NORTH});
-      most_south_exits.push_back({i, recursive_ctx->height - 1, Exit::SOUTH});
-    }
-
-    auto find_recursive_exit = [&](const std::vector<RecursiveTOCKey> &exits_from, const std::vector<RecursiveTOCKey> &exits_to) {
-
-      auto from_exit = std::get<2>(exits_from[0]);
-      auto to_exit = std::get<2>(exits_to[0]);
-
-      ll min_idx_from;
-      ll min_idx_to;
-     ll min_path = std::numeric_limits<ll>::max();
-     for (ll min_from = 0; min_from < exits_from.size(); ++min_from) {
-      for (ll min_to = 0; min_to < exits_to.size(); ++min_to) {
-        auto &west_exit_vertex_id =
-            recursive_ctx->toc[exits_from[min_from]]->id;
-        auto &east_exit_vertex_id =
-            recursive_ctx->toc[exits_to[min_to]]->id;
-        auto distance =
-            shortestPath(recursive_ctx->adj, recursive_ctx->vertexes.size(),
-                         west_exit_vertex_id, east_exit_vertex_id);
-
-       if (distance < min_path) {
-          min_path = distance;
-          min_idx_from = min_from;
-          min_idx_to = min_to;
+          new_expanded_physical_room_paths[{room.room_id, std::get<2>(src_pos),
+                                            std::get<2>(dst_pos)}] = distance;
         }
       }
     }
-        std::cout << "Room " << room_id << " minimum path from " << from_exit << " exit "
-              << min_idx_from << " to " << to_exit << " exit " << min_idx_to
-              << " distance: " << min_path << std::endl;
-    };
+    expanded_physical_room_paths = new_expanded_physical_room_paths;
 
-    std::vector<RecursiveTOCKey>* all_possible_exits[] = {&most_west_exits, &most_east_exits, &most_north_exits, &most_south_exits};
-    for (ll i = 0; i < 4; ++i) {
-      for (ll j = 0; j < 4; ++j) {
-        if (i != j) {
-          find_recursive_exit(*all_possible_exits[i], *all_possible_exits[j]);
-        }
-      }
-    }
-
-
-   }
+    std::cout << "Iteration " << iteration << ": "
+              << expanded_physical_room_paths.at({'T', Exit::WEST, Exit::EAST})
+              << std::endl;
   }
 
+  return expanded_physical_room_paths.at({'T', Exit::WEST, Exit::EAST});
+}
 
-  std::tuple<RoomPlan, RoomPlan> expand(const std::tuple<RoomPlan, RoomPlan> &value, const std::map<char, std::tuple<RoomPlan, RoomPlan>> &original_map) {
-    auto& recursive_room_plan = std::get<0>(value);
-    auto &physical_room_plan = std::get<1>(value);
+ll calculate_distance_on_mundane_and_recursive_rooms(Rooms &rooms) {
 
-    ll ORIGINAL_HEIGHT = std::get<0>(original_map.at('T')).size();
-    ll ORIGINAL_WIDTH = std::get<0>(original_map.at('T')).at(0).size();
+  std::map<PhysicalRoomPathKey, ll> physical_room_paths;
 
-    ll HEIGHT = recursive_room_plan.size();
-    ll WIDTH = recursive_room_plan[0].size();
+  for (auto &room : rooms.rooms) {
+    auto ctx = create_mundane_context(&room);
+    generate_graph(ctx);
+    connect_graph(ctx);
 
-    RoomPlan new_recursive_room_plan(HEIGHT * ORIGINAL_HEIGHT, std::string(WIDTH*ORIGINAL_WIDTH, '?'));
-    RoomPlan new_physical_room_plan(HEIGHT * ORIGINAL_HEIGHT, std::string(WIDTH*ORIGINAL_WIDTH, '?'));
+    auto exits = room.get_exits();
+    for (ll i = 0; i < exits.size(); ++i) {
+      for (ll j = 0; j < exits.size(); ++j) {
+        if (i == j)
+          continue;
+        auto src_vertex_id = ctx->get_exit(exits[i])->id;
+        auto dst_vertex_id = ctx->get_exit(exits[j])->id;
+        auto distance = shortestPath(ctx->adj, ctx->vertexes.size(),
+                                     src_vertex_id, dst_vertex_id);
 
-    for (ll j = 0; j < HEIGHT; ++j) {
-      for (ll i = 0; i < WIDTH; ++i) {
-
-        auto room_id = recursive_room_plan[j][i];
-        auto &[sub_recursive_room_plan, sub_physical_room_plan] = original_map.at(room_id);
-
-        for (ll jj = 0; jj < ORIGINAL_HEIGHT; ++jj) {
-          for (ll ii = 0; ii < ORIGINAL_WIDTH; ++ii) {
-            new_recursive_room_plan[j * ORIGINAL_HEIGHT + jj][i * ORIGINAL_WIDTH + ii] = sub_recursive_room_plan[jj][ii];
-            new_physical_room_plan[j * ORIGINAL_HEIGHT + jj][i * ORIGINAL_WIDTH + ii] = sub_physical_room_plan[jj][ii];
-          }
-        }
-
+        physical_room_paths[{room.room_id, std::get<2>(exits[i]),
+                             std::get<2>(exits[j])}] = distance;
       }
     }
-
-    return std::tuple<RoomPlan, RoomPlan>{std::move(new_recursive_room_plan), std::move(new_physical_room_plan)};
   }
 
-decltype(input_test) input_real;
-auto &input = input_test;
-// auto &input = input_real;
+  return calculate_distance_on_recursive_rooms(rooms, physical_room_paths, 8);
+}
+
 } // namespace
 
 int main() {
   ll result0 = 0;
   ll result1 = 0;
 
-std::map<PhysicalRoomPathKey, PhysicalRoomPathValue> physical_room_paths;
+  Rooms rooms_exmaple;
+  rooms_exmaple.parse(EXAMPLE);
 
-  for (auto &[room_id, value] : input) {
-    auto &physical_room_plan = std::get<1>(value);
-    auto ctx = create_context(physical_room_plan);
-    generate_graph(ctx);
-    connect_graph(ctx);
-    constexpr std::array<Exit, 4> exits = {Exit::NORTH, Exit::EAST, Exit::SOUTH,
-                                           Exit::WEST};
-    for (ll i = 0; i < exits.size(); ++i) {
-      for (ll j = 0; j < exits.size(); ++j) {
-        if (i == j)
-          continue;
-        auto src_exit = exits[i];
-        auto dst_exit = exits[j];
-        auto src_vertex_id = ctx->toc[ctx->exits[src_exit]]->id;
-        auto dst_vertex_id = ctx->toc[ctx->exits[dst_exit]]->id;
-        auto distance = shortestPath(ctx->adj, ctx->vertexes.size(),
-                                     src_vertex_id, dst_vertex_id);
-
-        std::cout << "Room " << room_id << " from " << src_exit << " to "
-                  << dst_exit << " distance: " << distance << std::endl;
-
-        physical_room_paths[{room_id, src_exit, dst_exit}] = distance;
-      }
-    }
-  }
-
-  auto room_layout = input;
-
-  // for (ll iteration = 0; iteration < 3; ++iteration) {
-    // std::cout << "------------------" << iteration << std::endl;
-
-    calculate_distance_on_recursive_room(room_layout, physical_room_paths);
-
-    // expand room layout for the next iteration
-
-  //   std::map<char, std::tuple<RoomPlan, RoomPlan>> new_room_layout = room_layout;
-  //   for (auto &[room_id, value] : room_layout) {
-  //     new_room_layout[room_id] = expand(value, input);
-  //   }
-
-  //   room_layout = std::move(new_room_layout);
-  // }
-
+  result0 = calculate_distance_on_mundane_and_recursive_rooms(rooms_exmaple);
   myprint(result0);
+  ASSERT_EQ(result0, 19472200); // Replace 8 with the expected result for the
+                                // example input if different
+
+  Rooms rooms_real;
+  rooms_real.parse(std::filesystem::path(CMAKE_SOURCE_DIR "/12.txt"));
+  result1 = calculate_distance_on_mundane_and_recursive_rooms(rooms_real);
   myprint(result1);
+  ASSERT_EQ(result1, 904690662860112);
+
   return 0;
 }

@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <map>
 #include <math.h>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <queue>
@@ -143,3 +146,28 @@ private:
 
 template <typename T, std::size_t Capacity>
 using inplace_vector = StaticVector<T, Capacity>;
+
+void print_i128_dec(std::ostream &os, __int128_t v) {
+  if (v == 0) {
+    os << '0';
+    return;
+  }
+  if (v < 0) {
+    os << '-';
+    v = -v;
+  }
+  char buf[40];
+  int i = 40;
+  while (v > 0) {
+    buf[--i] = '0' + static_cast<char>(v % 10);
+    v /= 10;
+  }
+  os.write(buf + i, 40 - i);
+}
+
+namespace std {
+ostream &operator<<(ostream &os, __int128_t v) {
+  print_i128_dec(os, v);
+  return os;
+}
+} // namespace std
