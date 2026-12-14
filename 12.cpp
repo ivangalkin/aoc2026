@@ -662,8 +662,7 @@ int main() {
 
   result0 = calculate_distance_on_mundane_and_recursive_rooms(rooms_exmaple);
   myprint(result0);
-  ASSERT_EQ(result0, 19472200); // Replace 8 with the expected result for the
-                                // example input if different
+  ASSERT_EQ(result0, 19472200);
 
   Rooms rooms_real;
   rooms_real.parse(std::filesystem::path(CMAKE_SOURCE_DIR "/12.txt"));
