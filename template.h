@@ -188,4 +188,29 @@ ostream &operator<<(ostream &os, __uint128_t v) {
   print_u128_dec(os, v);
   return os;
 }
+
+namespace detail {
+
+// Boost-style hash combine (well-known mixing constant for 64-bit / 32-bit
+// size_t)
+inline void hash_combine(std::size_t &seed, std::size_t value) noexcept {
+  seed ^= value + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+}
+
+} // namespace detail
+
+struct TupleHash {
+  template <typename... Ts>
+  std::size_t operator()(const std::tuple<Ts...> &tup) const noexcept {
+    std::size_t seed = 0;
+    std::apply(
+        [&seed](const auto &...elems) {
+          (detail::hash_combine(
+               seed, std::hash<std::decay_t<decltype(elems)>>{}(elems)),
+           ...);
+        },
+        tup);
+    return seed;
+  }
+};
 } // namespace std
