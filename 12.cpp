@@ -247,10 +247,12 @@ struct Rooms {
 
 constexpr ll INF = 0x3f3f3f3f3f3f3f3f;
 
+// Coordinate of a vertex in the room is not really needed, TOC is enough to
+// locate it. However that's the code which I always use for generating the graph
+// out of the room layout.
 struct Vertex {
   ll id;
   std::tuple<ll, ll> coord;
-  std::set<std::tuple<Vertex *, ll>> _connected;
 };
 
 void addEdgeOneDirection(vector<pair<ll, ll>> adj[], ll u, ll v, ll wt) {
