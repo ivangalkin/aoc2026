@@ -245,11 +245,17 @@ struct Rooms {
   }
 };
 
+constexpr ll INF = 0x3f3f3f3f3f3f3f3f;
+
 struct Vertex {
   ll id;
   std::tuple<ll, ll> coord;
   std::set<std::tuple<Vertex *, ll>> _connected;
 };
+
+void addEdgeOneDirection(vector<pair<ll, ll>> adj[], ll u, ll v, ll wt) {
+  adj[u].push_back(make_pair(v, wt));
+}
 
 void addEdge(vector<pair<ll, ll>> adj[], ll u, ll v, ll wt) {
   adj[u].push_back(make_pair(v, wt));
@@ -418,53 +424,56 @@ void connect_graph(
   // directly. But for the sake of simplicity we just update the weights and
   // rerun the algorithm.
 
+  constexpr auto get_neighbors_exit =
+      [](ll i, ll j, Exit exit) -> std::tuple<ll, ll, Exit> {
+    if (exit == Exit::NORTH) {
+      return {i, j - 1, Exit::SOUTH};
+    } else if (exit == Exit::SOUTH) {
+      return {i, j + 1, Exit::NORTH};
+    } else if (exit == Exit::EAST) {
+      return {i + 1, j, Exit::WEST};
+    } else if (exit == Exit::WEST) {
+      return {i - 1, j, Exit::EAST};
+    }
+    assert(false);
+    return {i, j, exit};
+  };
+
   for (ll j = 0; j < ctx->room->room_height; j++) {
     for (ll i = 0; i < ctx->room->room_width; i++) {
 
       auto referenced_room_id = ctx->room->recursive_room_plan.at(j).at(i);
-
-      auto get_neighbors_exit = [](ll i, ll j,
-                                   Exit exit) -> std::tuple<ll, ll, Exit> {
-        if (exit == Exit::NORTH) {
-          return {i, j - 1, Exit::SOUTH};
-        } else if (exit == Exit::SOUTH) {
-          return {i, j + 1, Exit::NORTH};
-        } else if (exit == Exit::EAST) {
-          return {i + 1, j, Exit::WEST};
-        } else if (exit == Exit::WEST) {
-          return {i - 1, j, Exit::EAST};
+      // connect to neighboring room's corresponding exit if it exists
+      // cost = 1 (one additional door / passage)
+      for (auto current_exit : ALL_EXITS) {
+        auto [n_from_i, n_from_j, n_from_exit] =
+            get_neighbors_exit(i, j, current_exit);
+        if (auto neighbor_from_it =
+                ctx->toc.find({n_from_i, n_from_j, n_from_exit});
+            neighbor_from_it != ctx->toc.end()) {
+          // it's enought to add the edge only once because the neigbor
+          // will be visited too
+          addEdgeOneDirection(ctx->adj.get(),
+                              ctx->toc[{i, j, current_exit}]->id,
+                              neighbor_from_it->second->id, 1);
         }
-        assert(false);
-        return {i, j, exit};
-      };
+      }
 
-      for (auto exit_from : ALL_EXITS) {
-        for (auto exit_to : ALL_EXITS) {
-          if (exit_from == exit_to)
-            continue;
+      for (ll exit_from_idx = 0; exit_from_idx < ALL_EXITS.size() - 1;
+           exit_from_idx++) {
+        auto exit_from = ALL_EXITS[exit_from_idx];
 
+        for (ll exit_to_idx = exit_from_idx + 1; exit_to_idx < ALL_EXITS.size();
+             exit_to_idx++) {
+          auto exit_to = ALL_EXITS[exit_to_idx];
           // connect own exits within the same room
-          addEdge(
-              ctx->adj.get(), ctx->toc[{i, j, exit_from}]->id,
-              ctx->toc[{i, j, exit_to}]->id,
-              physical_room_paths.at({referenced_room_id, exit_from, exit_to}));
-
-          // connect to neighboring room's corresponding exit if it exists
-          // cost = 1 (one additional door)
-          auto [n_from_i, n_from_j, n_from_exit] =
-              get_neighbors_exit(i, j, exit_from);
-          if (auto neighbor_from_it =
-                  ctx->toc.find({n_from_i, n_from_j, n_from_exit});
-              neighbor_from_it != ctx->toc.end()) {
+          auto distance_between_own_exits =
+              physical_room_paths.at({referenced_room_id, exit_from, exit_to});
+          if (distance_between_own_exits != INF) {
             addEdge(ctx->adj.get(), ctx->toc[{i, j, exit_from}]->id,
-                    ctx->toc[{n_from_i, n_from_j, n_from_exit}]->id, 1);
-          }
-
-          auto [n_to_i, n_to_j, n_to_exit] = get_neighbors_exit(i, j, exit_to);
-          if (auto neighbor_to_it = ctx->toc.find({n_to_i, n_to_j, n_to_exit});
-              neighbor_to_it != ctx->toc.end()) {
-            addEdge(ctx->adj.get(), ctx->toc[{i, j, exit_to}]->id,
-                    ctx->toc[{n_to_i, n_to_j, n_to_exit}]->id, 1);
+                    ctx->toc[{i, j, exit_to}]->id,
+                    physical_room_paths.at(
+                        {referenced_room_id, exit_from, exit_to}));
           }
         }
       }
@@ -474,7 +483,7 @@ void connect_graph(
 
 // https://www.geeksforgeeks.org/dijkstras-shortest-path-algorithm-using-priority_queue-stl/
 using namespace std;
-constexpr ll INF = 0x3f3f3f3f3f3f3f3f;
+
 // iPair ==> Integer Pair
 typedef pair<ll, ll> iPair;
 
@@ -570,19 +579,33 @@ ll calculate_distance_on_recursive_rooms(
       connect_graph(ctx, expanded_physical_room_paths);
 
       auto exits = room.get_exits();
-      for (ll i = 0; i < exits.size(); ++i) {
-        for (ll j = 0; j < exits.size(); ++j) {
-          if (i == j)
-            continue;
+      for (ll i = 0; i < exits.size() - 1; ++i) {
+        for (ll j = i + 1; j < exits.size(); ++j) {
           auto src_pos = exits[i];
           auto dst_pos = exits[j];
+          auto src_exit = std::get<2>(src_pos);
+          auto dst_exit = std::get<2>(dst_pos);
+
+          // skip recursive calculation if the physical path is known to be
+          // non-existent (INF)
+          if (physical_room_paths.at({room.room_id, src_exit, dst_exit}) ==
+              INF) {
+            new_expanded_physical_room_paths[{room.room_id, src_exit,
+                                              dst_exit}] = INF;
+            new_expanded_physical_room_paths[{room.room_id, dst_exit,
+                                              src_exit}] = INF;
+            continue;
+          }
+
           auto src_vertex_id = ctx->toc[src_pos]->id;
           auto dst_vertex_id = ctx->toc[dst_pos]->id;
           auto distance = shortestPath(ctx->adj, ctx->vertexes.size(),
                                        src_vertex_id, dst_vertex_id);
 
-          new_expanded_physical_room_paths[{room.room_id, std::get<2>(src_pos),
-                                            std::get<2>(dst_pos)}] = distance;
+          new_expanded_physical_room_paths[{room.room_id, src_exit, dst_exit}] =
+              distance;
+          new_expanded_physical_room_paths[{room.room_id, dst_exit, src_exit}] =
+              distance;
         }
       }
     }
@@ -606,17 +629,19 @@ ll calculate_distance_on_mundane_and_recursive_rooms(Rooms &rooms) {
     connect_graph(ctx);
 
     auto exits = room.get_exits();
-    for (ll i = 0; i < exits.size(); ++i) {
-      for (ll j = 0; j < exits.size(); ++j) {
-        if (i == j)
-          continue;
-        auto src_vertex_id = ctx->get_exit(exits[i])->id;
-        auto dst_vertex_id = ctx->get_exit(exits[j])->id;
+    for (ll i = 0; i < exits.size() - 1; ++i) {
+      for (ll j = i + 1; j < exits.size(); ++j) {
+        auto src_pos = exits[i];
+        auto dst_pos = exits[j];
+        auto src_exit = std::get<2>(src_pos);
+        auto dst_exit = std::get<2>(dst_pos);
+        auto src_vertex_id = ctx->get_exit(src_pos)->id;
+        auto dst_vertex_id = ctx->get_exit(dst_pos)->id;
         auto distance = shortestPath(ctx->adj, ctx->vertexes.size(),
                                      src_vertex_id, dst_vertex_id);
 
-        physical_room_paths[{room.room_id, std::get<2>(exits[i]),
-                             std::get<2>(exits[j])}] = distance;
+        physical_room_paths[{room.room_id, src_exit, dst_exit}] = distance;
+        physical_room_paths[{room.room_id, dst_exit, src_exit}] = distance;
       }
     }
   }
